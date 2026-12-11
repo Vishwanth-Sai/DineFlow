@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 const QueueOverview = () => {
     const [name, setName] = useState('')
     const [guests, setGuests] = useState('')
+    const [filter, setFilter] = useState('All')
     const [customers, setCustomers] = useState([
-        { id: 1, name: 'Rahul', guests: 2, wait: 12, status: 'Waiting' },
-        { id: 2, name: 'Priya', guests: 4, wait: 18, status: 'Seated' },
-        { id: 3, name: 'Arjun', guests: 3, wait: 25, status: 'Completed' },
+        { id: 1, name: 'Rahul', guests: 2, joinedAt: Date.now() - 12 * 60000, status: 'Waiting', seatedAt: null },
+        { id: 2, name: 'Priya', guests: 4, joinedAt: Date.now() - 18 * 60000, status: 'Seated', seatedAt: null },
+        { id: 3, name: 'Arjun', guests: 3, joinedAt: Date.now() - 25 * 60000, status: 'Completed', seatedAt: null },
     ])
     const addCustomer = () => {
         if (name.trim() === '' || guests === '' || Number(guests) <= 0) {
@@ -15,7 +16,9 @@ const QueueOverview = () => {
             id: Date.now(),
             name: name,
             guests: Number(guests),
-            wait: 0
+            joinedAt: Date.now(),
+            status: 'Waiting',
+            seatedAt: null
         }
         setCustomers((prev) => [...prev, newCustomer])
         setName('')
@@ -31,12 +34,29 @@ const QueueOverview = () => {
         setCustomers((prev) => {
             return prev.map((item) => {
                 if (item.id === id) {
-                    return { ...item, status: status }
+                    return { ...item, status: status, seatedAt: status === 'Seated' ? Date.now() : item.seatedAt }
                 }
                 return item
             })
         })
     }
+    const filteredCustomers = customers.filter((item) => {
+        if (filter === 'All') {
+            return true;
+        }
+        return item.status === filter
+    })
+    const waitingCount = customers.filter((item) => { return item.status === 'Waiting' }).length
+    const seatedCount = customers.filter((item) => { return item.status === 'Seated' }).length
+    const completedCount = customers.filter((item) => { return item.status === 'Completed' }).length
+    const [currentTime, setCurrentTime] = useState(Date.now())
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setCurrentTime(Date.now())
+        }, 60000)
+
+        return () => clearInterval(timer)
+    }, [])
     return (
         <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-6 flex flex-col gap-3 sm:flex-row">
@@ -62,6 +82,45 @@ const QueueOverview = () => {
                     Add Customer
                 </button>
             </div>
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
+                    <p className="text-sm font-medium text-orange-600">Waiting</p>
+                    <h2 className="mt-2 text-2xl font-bold text-orange-700">
+                        {waitingCount}
+                    </h2>
+                </div>
+
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
+                    <p className="text-sm font-medium text-emerald-600">Seated</p>
+                    <h2 className="mt-2 text-2xl font-bold text-emerald-700">
+                        {seatedCount}
+                    </h2>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-sm font-medium text-slate-600">Completed</p>
+                    <h2 className="mt-2 text-2xl font-bold text-slate-700">
+                        {completedCount}
+                    </h2>
+                </div>
+            </div>
+            <div className="mb-5 flex flex-wrap gap-2">
+
+                {['All', 'Waiting', 'Seated', 'Completed'].map((item) => {
+                    return (
+                        <button
+                            key={item}
+                            onClick={() => setFilter(item)}
+                            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${filter === item
+                                ? 'bg-orange-500 text-white'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
+                        >
+                            {item}
+                        </button>
+                    )
+                })}
+            </div>
             <div className="mb-6 flex items-center justify-between">
                 <div>
                     <h2 className="text-lg font-bold text-slate-800">
@@ -72,20 +131,35 @@ const QueueOverview = () => {
                     </p>
                 </div>
                 <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold text-orange-600">
-                    {customers.length} Waiting
+                    {customers.filter((item) => item.status === 'Waiting').length} Waiting
                 </span>
             </div>
             <div className="space-y-3">
-                {customers.map((item) => {
+                {filteredCustomers.length === 0 && (
+                    <div className="rounded-lg border border-dashed border-slate-300 p-10 text-center">
+                        <h3 className="font-semibold text-slate-700">
+                            No customers found
+                        </h3>
+                        <p className="mt-2 text-sm text-slate-500">
+                            There are no customers in this category right now.
+                        </p>
+                    </div>
+                )}
+                {filteredCustomers.map((item) => {
                     return (
                         <div key={item.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-4 transition hover:bg-slate-50">
                             <div>
                                 <h3 className="font-semibold text-slate-800">
                                     {item.name}
                                 </h3>
-                                <p className="mt-1 text-xs text-slate-500">
+                                <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${item.status === 'Waiting'
+                                    ? 'bg-orange-100 text-orange-600'
+                                    : item.status === 'Seated'
+                                        ? 'bg-emerald-100 text-emerald-600'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}>
                                     {item.status}
-                                </p>
+                                </span>
                                 <p className="mt-1 text-xs text-slate-500">
                                     Customer ID: #{item.id}
                                 </p>
@@ -99,14 +173,17 @@ const QueueOverview = () => {
                                         Guests
                                     </p>
                                 </div>
-                                <div className="min-w-16 text-right">
-                                    <p className="font-semibold text-orange-600">
-                                        {item.wait} min
-                                    </p>
-                                    <p className="text-xs text-slate-500">
-                                        Waiting
-                                    </p>
-                                </div>
+                                {item.status === 'Waiting' &&
+                                    <div className="min-w-16 text-right">
+                                        <p className="font-semibold text-orange-600">
+                                            {Math.floor(((item.seatedAt || currentTime) - item.joinedAt) / 60000)} min
+                                        </p>
+                                        <p className="text-xs text-slate-500">
+                                            Waiting
+                                        </p>
+
+                                    </div>
+                                }
                                 <button
                                     onClick={() => removeCustomer(item.id)}
                                     className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
@@ -119,6 +196,14 @@ const QueueOverview = () => {
                                         className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-100"
                                     >
                                         Seat
+                                    </button>
+                                )}
+                                {item.status === 'Seated' && (
+                                    <button
+                                        onClick={() => updateStatus(item.id, 'Completed')}
+                                        className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200"
+                                    >
+                                        Complete
                                     </button>
                                 )}
                             </div>

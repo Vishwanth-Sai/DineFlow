@@ -12,6 +12,7 @@ import {
   LogOut,
   X
 } from 'lucide-react'
+import Dashboard from '../pages/Dashboard'
 
 const menuItems = [
   { name: 'Dashboard', icon: LayoutDashboard },
@@ -22,7 +23,7 @@ const menuItems = [
   { name: 'Analytics', icon: ChartNoAxesCombined },
 ]
 
-export default function Sidebar({ active, setActive, open, setOpen }) {
+export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef }) {
   return (
     <>
       {open && (
@@ -32,9 +33,8 @@ export default function Sidebar({ active, setActive, open, setOpen }) {
         />
       )}
 
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#17243A] text-white transition-transform duration-300 lg:static lg:translate-x-0 ${
-        open ? 'translate-x-0' : '-translate-x-full'
-      }`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#17243A] text-white transition-transform duration-300 lg:fixed lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'
+        }`}>
 
         <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
           <div className="flex items-center gap-3">
@@ -68,13 +68,22 @@ export default function Sidebar({ active, setActive, open, setOpen }) {
                   onClick={() => {
                     setActive(item.name)
                     setOpen(false)
+                    if(item.name === 'Dashboard'){
+                      dashboardRef.current.scrollIntoView({
+                        behavior: 'smooth'
+                      })
+                    }
+                    if(item.name === 'Queue Management'){
+                      queueRef.current.scrollIntoView({
+                        behavior: 'smooth'
+                      })
+                    }
                   }}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
-                    selected
+                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${selected
                       ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
                       : 'text-slate-400 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
+                    }`}
+                  >
                   <Icon size={19} />
                   {item.name}
                 </button>

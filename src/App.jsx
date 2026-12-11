@@ -1,5 +1,4 @@
-
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import Sidebar from './components/Sidebar'
 import Header from './components/Header'
 import Dashboard from './pages/Dashboard'
@@ -7,8 +6,27 @@ import Dashboard from './pages/Dashboard'
 function App() {
   const [active, setActive] = useState('Dashboard')
   const [open, setOpen] = useState(false)
-
-  
+  const dashboardRef = useRef(null)
+  const queueRef = useRef(null)
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          if (entry.target === dashboardRef.current) {
+            setActive('Dashboard')
+          }
+          if (entry.target === queueRef.current) {
+            setActive('Queue Management')
+          }
+        }
+      })
+    }, {
+      rootMargin: '-20% 0px -60% 0px'
+    })
+    observer.observe(dashboardRef.current)
+    observer.observe(queueRef.current)
+    return () => observer.disconnect()
+  }, [])
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
       <Sidebar
@@ -16,11 +34,16 @@ function App() {
         setActive={setActive}
         open={open}
         setOpen={setOpen}
+        dashboardRef={dashboardRef}
+        queueRef={queueRef}
       />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:ml-64">
         <Header setOpen={setOpen} />
         <main>
-          <Dashboard />
+          <Dashboard
+            dashboardRef={dashboardRef}
+            queueRef={queueRef}
+          />
         </main>
       </div>
     </div>
