@@ -1,13 +1,8 @@
 import { useState, useEffect } from 'react'
-const QueueOverview = () => {
+const QueueOverview = ({ customers, setCustomers }) => {
     const [name, setName] = useState('')
     const [guests, setGuests] = useState('')
     const [filter, setFilter] = useState('All')
-    const [customers, setCustomers] = useState([
-        { id: 1, name: 'Rahul', guests: 2, joinedAt: Date.now() - 12 * 60000, status: 'Waiting', seatedAt: null },
-        { id: 2, name: 'Priya', guests: 4, joinedAt: Date.now() - 18 * 60000, status: 'Seated', seatedAt: null },
-        { id: 3, name: 'Arjun', guests: 3, joinedAt: Date.now() - 25 * 60000, status: 'Completed', seatedAt: null },
-    ])
     const addCustomer = () => {
         if (name.trim() === '' || guests === '' || Number(guests) <= 0) {
             return;
@@ -184,6 +179,11 @@ const QueueOverview = () => {
 
                                     </div>
                                 }
+                                {item.status === 'Seated' && (
+                                    <p className="text-sm text-emerald-600">
+                                        Table {item.tableNumber}
+                                    </p>
+                                )}
                                 <button
                                     onClick={() => removeCustomer(item.id)}
                                     className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
@@ -192,7 +192,6 @@ const QueueOverview = () => {
                                 </button>
                                 {item.status === 'Waiting' && (
                                     <button
-                                        onClick={() => updateStatus(item.id, 'Seated')}
                                         className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-100"
                                     >
                                         Seat

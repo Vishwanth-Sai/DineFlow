@@ -8,6 +8,7 @@ function App() {
   const [open, setOpen] = useState(false)
   const dashboardRef = useRef(null)
   const queueRef = useRef(null)
+  const tableRef = useRef(null)
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -18,6 +19,9 @@ function App() {
           if (entry.target === queueRef.current) {
             setActive('Queue Management')
           }
+          if (entry.target === tableRef.current) {
+            setActive('Table Management')
+          }
         }
       })
     }, {
@@ -25,6 +29,7 @@ function App() {
     })
     observer.observe(dashboardRef.current)
     observer.observe(queueRef.current)
+    observer.observe(tableRef.current)
     return () => observer.disconnect()
   }, [])
   return (
@@ -36,6 +41,7 @@ function App() {
         setOpen={setOpen}
         dashboardRef={dashboardRef}
         queueRef={queueRef}
+        tableRef={tableRef}
       />
       <div className="min-w-0 flex-1 lg:ml-64">
         <Header setOpen={setOpen} />
@@ -43,6 +49,7 @@ function App() {
           <Dashboard
             dashboardRef={dashboardRef}
             queueRef={queueRef}
+            tableRef={tableRef}
           />
         </main>
       </div>

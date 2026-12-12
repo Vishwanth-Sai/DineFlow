@@ -1,12 +1,35 @@
 import ActivityChart from '../components/dashboard/ActivityChart'
 import QueueOverview from '../components/dashboard/QueueOverview'
-import { useRef } from 'react'
-const Dashboard = ({ dashboardRef, queueRef }) => {
+import TableManagement from '../components/dashboard/TableManagement'
+import { useState, useRef } from 'react'
+const Dashboard = ({ dashboardRef, queueRef, tableRef }) => {
+    const [customers, setCustomers] = useState([
+        { id: 1, name: 'Rahul', guests: 2, joinedAt: Date.now() - 12 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
+        { id: 2, name: 'Priya', guests: 4, joinedAt: Date.now() - 18 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
+        { id: 3, name: 'Arjun', guests: 3, joinedAt: Date.now() - 25 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
+    ])
+    const [tables, setTables] = useState([
+        { id: 1, number: 1, capacity: 2, status: 'Available', customerId: null },
+        { id: 2, number: 2, capacity: 4, status: 'Available', customerId: null },
+        { id: 3, number: 3, capacity: 6, status: 'Available', customerId: null },
+        { id: 4, number: 4, capacity: 8, status: 'Available', customerId: null },
+    ])
+    const totalCustomers = customers.length
+    const waitingCustomers = customers.filter((item) => {
+        return item.status === 'Waiting'
+    }).length
+    const seatedCustomers = customers.filter((item) => {
+        return item.status === 'Seated'
+    }).length
+
+    const occupiedTables = tables.filter((item) => {
+        return item.status === 'Occupied'
+    }).length
     const Statistics = [
-        { stat: 'Total Customers', Quantity: 128 },
-        { stat: 'Waiting Queue', Quantity: 12 },
-        { stat: 'Occupied Tables', Quantity: 18 },
-        { stat: 'Reservations', Quantity: 16 },
+        { stat: 'Total Customers', Quantity: totalCustomers },
+        { stat: 'Waiting Queue', Quantity: waitingCustomers },
+        { stat: 'Occupied Tables', Quantity: occupiedTables },
+        { stat: 'Reservations', Quantity: 0 },
     ]
     return (
         <div className="p-5 md:p-8">
@@ -39,7 +62,18 @@ const Dashboard = ({ dashboardRef, queueRef }) => {
                 <ActivityChart />
             </div>
             <div ref={queueRef}>
-                <QueueOverview />
+                <QueueOverview
+                    customers={customers}
+                    setCustomers={setCustomers}
+                />
+            </div>
+            <div ref={tableRef}>
+                <TableManagement
+                    tables={tables}
+                    setTables={setTables}
+                    customers={customers}
+                    setCustomers={setCustomers}
+                />
             </div>
         </div>
     )

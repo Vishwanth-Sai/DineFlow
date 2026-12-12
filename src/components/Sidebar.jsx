@@ -23,7 +23,7 @@ const menuItems = [
   { name: 'Analytics', icon: ChartNoAxesCombined },
 ]
 
-export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef }) {
+export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef, tableRef}) {
   return (
     <>
       {open && (
@@ -75,6 +75,11 @@ export default function Sidebar({ active, setActive, open, setOpen, dashboardRef
                     }
                     if(item.name === 'Queue Management'){
                       queueRef.current.scrollIntoView({
+                        behavior: 'smooth'
+                      })
+                    }
+                    if(item.name === 'Table Management'){
+                      tableRef.current.scrollIntoView({
                         behavior: 'smooth'
                       })
                     }
