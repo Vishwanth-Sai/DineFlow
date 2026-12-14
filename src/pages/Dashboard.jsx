@@ -1,8 +1,9 @@
 import ActivityChart from '../components/dashboard/ActivityChart'
 import QueueOverview from '../components/dashboard/QueueOverview'
 import TableManagement from '../components/dashboard/TableManagement'
+import Reservations from '../components/dashboard/Reservations'
 import { useState, useRef } from 'react'
-const Dashboard = ({ dashboardRef, queueRef, tableRef }) => {
+const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef }) => {
     const [customers, setCustomers] = useState([
         { id: 1, name: 'Rahul', guests: 2, joinedAt: Date.now() - 12 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
         { id: 2, name: 'Priya', guests: 4, joinedAt: Date.now() - 18 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
@@ -13,6 +14,10 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef }) => {
         { id: 2, number: 2, capacity: 4, status: 'Available', customerId: null },
         { id: 3, number: 3, capacity: 6, status: 'Available', customerId: null },
         { id: 4, number: 4, capacity: 8, status: 'Available', customerId: null },
+    ])
+    const [reservations, setReservations] = useState([
+        { id: 1, name: 'Rahul', guests: 4, date: '2026-12-15', time: '19:00', status: 'Confirmed' },
+        { id: 2, name: 'Priya', guests: 2, date: '2026-12-15', time: '20:00', status: 'Pending' }
     ])
     const totalCustomers = customers.length
     const waitingCustomers = customers.filter((item) => {
@@ -29,7 +34,7 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef }) => {
         { stat: 'Total Customers', Quantity: totalCustomers },
         { stat: 'Waiting Queue', Quantity: waitingCustomers },
         { stat: 'Occupied Tables', Quantity: occupiedTables },
-        { stat: 'Reservations', Quantity: 0 },
+        { stat: 'Reservations', Quantity: reservations.length },
     ]
     return (
         <div className="p-5 md:p-8">
@@ -73,6 +78,12 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef }) => {
                     setTables={setTables}
                     customers={customers}
                     setCustomers={setCustomers}
+                />
+            </div>
+            <div ref={reservationsRef}>
+                <Reservations
+                    reservations={reservations}
+                    setReservations={setReservations}
                 />
             </div>
         </div>

@@ -11,7 +11,10 @@ const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
     const [allocatedTable, setAllocatedTable] = useState(null)
     const findTable = (customer) => {
         setAllocatedTable(null)
-        if (!customer || customer.status !== 'Waiting') {
+        const currentCustomer = customers.find((item) => {
+            return item.id === customer?.id
+        })
+        if (!currentCustomer || currentCustomer.status !== 'Waiting') {
             return
         }
         const suitableTables = tables.filter((item) => {
@@ -40,11 +43,12 @@ const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
         setCustomers((prev) => {
             return prev.map((c) => {
                 if (c.id === customer.id) {
-                    return { ...c, status: 'Seated', seatedAt: Date.now(), tableNumber: selectedTable.number}
+                    return { ...c, status: 'Seated', seatedAt: Date.now(), tableNumber: selectedTable.number }
                 }
                 return c
             })
         })
+        setSelectedCustomer(null)
     }
     const releaseTable = (table) => {
         setTables((prev) => {
@@ -101,6 +105,9 @@ const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
                 </h3>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
                     {tables.map((item) => {
+                        const assignedCustomer = customers.find((c) => {
+                            return c.id === item.customerId
+                        })
                         return (
                             <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                                 <div className="flex items-center justify-between">
@@ -120,6 +127,12 @@ const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
                                         <p className="mt-1 font-semibold text-slate-800">
                                             {item.capacity} Guests
                                         </p>
+                                        {assignedCustomer && (
+                                            <p className="mt-2 text-sm font-medium text-emerald-600">
+                                                Occupied by: {assignedCustomer.name}
+                                            </p>
+                                        )}
+
                                     </div>
                                     <div className="rounded-lg bg-slate-100 p-3">
                                         <Armchair className="text-slate-600" size={24} />

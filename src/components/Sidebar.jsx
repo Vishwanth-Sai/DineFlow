@@ -23,7 +23,7 @@ const menuItems = [
   { name: 'Analytics', icon: ChartNoAxesCombined },
 ]
 
-export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef, tableRef}) {
+export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef, tableRef, reservationsRef}) {
   return (
     <>
       {open && (
@@ -80,6 +80,11 @@ export default function Sidebar({ active, setActive, open, setOpen, dashboardRef
                     }
                     if(item.name === 'Table Management'){
                       tableRef.current.scrollIntoView({
+                        behavior: 'smooth'
+                      })
+                    }
+                    if(item.name === 'Reservations'){
+                      reservationsRef.current.scrollIntoView({
                         behavior: 'smooth'
                       })
                     }
