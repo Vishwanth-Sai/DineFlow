@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CalendarDays, Clock, Users, CheckCircle } from 'lucide-react'
-const Reservations = ({ reservations, setReservations }) => {
+const Reservations = ({ reservations, setReservations, tables }) => {
     const totalReservations = reservations.length
     const confirmedReservations = reservations.filter((item) => item.status === 'Confirmed').length
     const pendingReservations = reservations.filter((item) => item.status === 'Pending').length
@@ -19,13 +19,59 @@ const Reservations = ({ reservations, setReservations }) => {
         setTime('')
         setEditId(null)
     }
+    const findSuitableTable = (guestCount, newDate, newTime, currentId = null) => {
+        const suitableTables = tables.filter((item) => {
+            return item.capacity >= guestCount
+        })
+        suitableTables.sort((a, b) => a.capacity - b.capacity)
+        for (let i = 0; i < suitableTables.length; i++) {
+            if (!hasTimeConflict(newDate, newTime, suitableTables[i].number, currentId)) {
+                return suitableTables[i]
+            }
+        }
+
+        return null
+    }
+    const hasTimeConflict = (newDate, newTime, tableNumber, currentId = null) => {
+        const newStart = new Date(`${newDate}T${newTime}`).getTime()
+        const newEnd = newStart + 2 * 60 * 60 * 1000
+        return reservations.some((item) => {
+            if (item.id === currentId) return false
+            if (item.status === 'Cancelled' || item.status === 'Completed') {
+                return false
+            }
+            if (item.tableNumber !== tableNumber) {
+                return false
+            }
+            const existingStart = new Date(`${item.date}T${item.time}`).getTime()
+            const existingEnd = existingStart + 2 * 60 * 60 * 1000
+            return newStart < existingEnd && newEnd > existingStart
+        })
+    }
     const addReservation = () => {
-        if (name.trim() === '' || guests === '' || Number(guests) <= 0 || date === '' || time === '') {
-            alert('Please fill all fields correctly!')
+        if (!name || !guests || !date || !time) {
+            alert('Please fill all fields')
             return
         }
-        if (date < new Date().toLocaleDateString('en-CA')) {
-            alert('Please select today or a future date!')
+        if (Number(guests) <= 0) {
+            alert('Number of guests must be greater than 0')
+            return
+        }
+        const selectedDateTime = new Date(`${date}T${time}`)
+        const currentDateTime = new Date()
+
+        if (selectedDateTime < currentDateTime) {
+            alert('Cannot book reservations in the past')
+            return
+        }
+        const suitableTable = findSuitableTable(
+            Number(guests),
+            date,
+            time,
+            editId
+        )
+        if (!suitableTable) {
+            alert('No suitable table available at this time')
             return
         }
         if (editId !== null) {
@@ -34,29 +80,29 @@ const Reservations = ({ reservations, setReservations }) => {
                     if (item.id === editId) {
                         return {
                             ...item,
-                            name: name.trim(),
+                            name,
                             guests: Number(guests),
-                            date: date,
-                            time: time
+                            date,
+                            time,
+                            tableNumber: suitableTable.number
                         }
                     }
 
                     return item
                 })
             })
-
-            resetForm()
-            return
+        } else {
+            const newReservation = {
+                id: Date.now(),
+                name,
+                guests: Number(guests),
+                date,
+                time,
+                status: 'Pending',
+                tableNumber: suitableTable.number
+            }
+            setReservations((prev) => [...prev, newReservation])
         }
-        const newReservation = {
-            id: Date.now(),
-            name: name.trim(),
-            guests: Number(guests),
-            date: date,
-            time: time,
-            status: 'Pending'
-        }
-        setReservations((prev) => [...prev, newReservation])
         resetForm()
     }
     const editReservation = (item) => {
@@ -209,6 +255,7 @@ const Reservations = ({ reservations, setReservations }) => {
                                 <p className="mt-1 text-sm text-slate-500">
                                     {item.date} at {item.time}
                                 </p>
+                                <p>Table {item.tableNumber || 'Not Assigned'}</p>
                                 <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${item.status === 'Confirmed'
                                     ? 'bg-emerald-100 text-emerald-700'
                                     : item.status === 'Pending'

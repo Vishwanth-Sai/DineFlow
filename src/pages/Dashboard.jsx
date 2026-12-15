@@ -11,13 +11,13 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef }) => {
     ])
     const [tables, setTables] = useState([
         { id: 1, number: 1, capacity: 2, status: 'Available', customerId: null },
-        { id: 2, number: 2, capacity: 4, status: 'Available', customerId: null },
+        { id: 2, number: 2, capacity: 4, status: 'Occupied', customerId: null },
         { id: 3, number: 3, capacity: 6, status: 'Available', customerId: null },
         { id: 4, number: 4, capacity: 8, status: 'Available', customerId: null },
     ])
     const [reservations, setReservations] = useState([
-        { id: 1, name: 'Rahul', guests: 4, date: '2026-12-15', time: '19:00', status: 'Confirmed' },
-        { id: 2, name: 'Priya', guests: 2, date: '2026-12-15', time: '20:00', status: 'Pending' }
+        { id: 1, name: 'Rahul', guests: 4, date: '2026-12-15', time: '19:00', status: 'Confirmed', tableNumber: 2},
+        { id: 2, name: 'Priya', guests: 2, date: '2026-12-15', time: '20:00', status: 'Pending', tableNumber: 1}
     ])
     const totalCustomers = customers.length
     const waitingCustomers = customers.filter((item) => {
@@ -84,6 +84,7 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef }) => {
                 <Reservations
                     reservations={reservations}
                     setReservations={setReservations}
+                    tables={tables}
                 />
             </div>
         </div>
