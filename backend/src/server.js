@@ -371,6 +371,214 @@ app.delete('/reservations/:id', async (req, res) => {
 })
 
 
+app.get('/queue', async (req, res) => {
+    try {
+        const data = await pool.query(
+            `SELECT
+                q.*,
+                c.name AS customer_name,
+                c.phone AS customer_phone
+             FROM queue_entries q
+             JOIN customers c ON q.customer_id = c.id
+             ORDER BY q.joined_at ASC`
+        )
+        return res.status(200).json({
+            message: "Queue retrieved successfully",
+            queue: data.rows
+        })
+    } catch (error) {
+        console.error(error.message)
+
+        return res.status(500).json({
+            message: "Failed to retrieve queue"
+        })
+    }
+})
+app.post('/queue', async (req,res) => {
+    let transactionStarted = false;
+    let client;
+    try{
+        client = await pool.connect()
+        const {name, phone, email, party_size} = req.body
+        if(!name|| !phone || !party_size){
+            return res.status(400).json({
+                message: "inavlid name, phone or party size"
+            })
+        }
+        if(!Number.isInteger(Number(party_size)) || Number(party_size) <= 0){
+            return res.status(400).json({
+                message: "invalid party size"
+            })
+        }
+        await client.query('BEGIN')
+        transactionStarted = true
+        const customer = await client.query(
+            `INSERT INTO customers (restaurant_id, name, phone, email)
+            VALUES($1,$2,$3,$4) RETURNING *`,[1,name, phone, email||null]
+        )
+        const queueEntry = await client.query(
+            `INSERT INTO queue_entries(restaurant_id, customer_id, party_size, status, joined_at)
+            VALUES ($1,$2,$3,$4, NOW()) RETURNING*`,[1,customer.rows[0].id, Number(party_size), 'Waiting']
+        )
+        await client.query('COMMIT')
+        transactionStarted = false
+        return res.status(201).json({
+            message: "Customer added to queue successfully",
+            customer: customer.rows[0],
+            queueEntry: queueEntry.rows[0]
+        })
+    }catch(error){
+        if(transactionStarted){
+            await client.query('ROLLBACK')
+        }
+        console.error(error.message)
+        return res.status(500).json({
+            message : "Failed to add customer to the queue"
+        })
+
+    }finally{
+        client.release()
+    }
+    
+})
+
+app.put('/queue/:id', async (req, res) => {
+    let client
+    let transactionStarted = false
+    try {
+        const id = Number(req.params.id)
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                message: "Invalid queue ID"
+            })
+        }
+        client = await pool.connect()
+        await client.query('BEGIN')
+        transactionStarted = true
+        await client.query(
+            `SELECT id FROM restaurants
+             WHERE id = $1
+             FOR UPDATE`,
+            [1]
+        )
+        const queueEntry = await client.query(
+            `SELECT * FROM queue_entries
+             WHERE id = $1 AND restaurant_id = $2
+             FOR UPDATE`,
+            [id, 1]
+        )
+        if (queueEntry.rows.length === 0) {
+            await client.query('ROLLBACK')
+            transactionStarted = false
+            return res.status(404).json({
+                message: "Queue entry not found"
+            })
+        }
+        if (queueEntry.rows[0].status !== 'Waiting') {
+            await client.query('ROLLBACK')
+            transactionStarted = false
+            return res.status(409).json({
+                message: "Customer is not waiting in the queue"
+            })
+        }
+        const partySize = queueEntry.rows[0].party_size
+        const table = await client.query(
+            `SELECT * FROM restaurant_tables
+             WHERE restaurant_id = $1
+               AND capacity >= $2
+               AND status = 'Available'
+             ORDER BY capacity ASC, table_number ASC
+             LIMIT 1
+             FOR UPDATE`,
+            [1, partySize]
+        )
+        if (table.rows.length === 0) {
+            await client.query('ROLLBACK')
+            transactionStarted = false
+            return res.status(409).json({
+                message: "No suitable table available"
+            })
+        }
+        const tableId = table.rows[0].id
+        await client.query(
+            `UPDATE restaurant_tables
+             SET status = 'Occupied'
+             WHERE id = $1`,
+            [tableId]
+        )
+        const updatedQueue = await client.query(
+            `UPDATE queue_entries
+             SET status = 'Seated',
+                 table_id = $1,
+                 seated_at = NOW()
+             WHERE id = $2
+             RETURNING *`,
+            [tableId, id]
+        )
+        await client.query('COMMIT')
+        transactionStarted = false
+        return res.status(200).json({
+            message: "Customer seated successfully",
+            queueEntry: updatedQueue.rows[0],
+            table: table.rows[0]
+        })
+    } catch (error) {
+        if (transactionStarted) {
+            await client.query('ROLLBACK')
+        }
+        console.error(error.message)
+        return res.status(500).json({
+            message: "Failed to seat customer"
+        })
+    } finally {
+        if (client) {
+            client.release()
+        }
+    }
+})
+app.put('/queue/:id/complete', async (req,res) => {
+    let client;
+    let transactionStarted = false;
+    try{
+        client = await pool.connect()
+        const id = Number(req.params.id)
+        if(!Number.isInteger(id) || id <= 0){
+            return res.status(400).json({
+                message: "invalid id"
+            })
+        }
+        await client.query('BEGIN')
+        transactionStarted = true;
+        await client.query(
+            `SELECT* FROM restaurants
+            WHERE id = $1 
+            FOR UPDATE`,[1]
+        )
+        const queueEntry = await client.query(
+            `SELECT * from queue_entries
+            WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,[id,1] 
+        )
+        if(queueEntry.rows.length === 0){
+            await client.query('ROLLBACK')
+            transactionStarted = false
+            return res.status(404).json({
+                message : "Queue not found"
+            })
+        }
+        const entry = queueEntry.rows[0]
+        if(entry.status !== 'Seated' || !entry.table_id){
+            await client.query('ROLLBACK')
+            transactionStarted = false;
+            return res.status(409).json({
+                message: "customer is not seated"
+            })
+        }
+        await client.query()
+    }catch(error){
+        console.error(error.message)
+    }
+})
+
 pool.query('SELECT NOW()').then((result) => {
     console.log(result.rows[0])
     console.log("Database connected successfully!")

@@ -29,7 +29,6 @@ const Reservations = ({ reservations, setReservations, tables }) => {
                 return suitableTables[i]
             }
         }
-
         return null
     }
     const hasTimeConflict = (newDate, newTime, tableNumber, currentId = null) => {
@@ -59,7 +58,6 @@ const Reservations = ({ reservations, setReservations, tables }) => {
         }
         const selectedDateTime = new Date(`${date}T${time}`)
         const currentDateTime = new Date()
-
         if (selectedDateTime < currentDateTime) {
             alert('Cannot book reservations in the past')
             return
@@ -87,7 +85,6 @@ const Reservations = ({ reservations, setReservations, tables }) => {
                             tableNumber: suitableTable.number
                         }
                     }
-
                     return item
                 })
             })
