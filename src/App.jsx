@@ -10,6 +10,7 @@ function App() {
   const queueRef = useRef(null)
   const tableRef = useRef(null)
   const reservationsRef = useRef(null)
+  const customersRef = useRef(null)
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -26,6 +27,9 @@ function App() {
           if (entry.target === reservationsRef.current) {
             setActive('Reservations')
           }
+          if (entry.target === customersRef.current) {
+            setActive('Customers')
+          }
         }
       })
     }, {
@@ -35,6 +39,7 @@ function App() {
     observer.observe(queueRef.current)
     observer.observe(tableRef.current)
     observer.observe(reservationsRef.current)
+    observer.observe(customersRef.current)
     return () => observer.disconnect()
   }, [])
   return (
@@ -48,6 +53,7 @@ function App() {
         queueRef={queueRef}
         tableRef={tableRef}
         reservationsRef={reservationsRef}
+        customersRef={customersRef}
       />
       <div className="min-w-0 flex-1 lg:ml-64">
         <Header setOpen={setOpen} />
@@ -57,6 +63,7 @@ function App() {
             queueRef={queueRef}
             tableRef={tableRef}
             reservationsRef={reservationsRef}
+            customersRef={customersRef}
           />
         </main>
       </div>

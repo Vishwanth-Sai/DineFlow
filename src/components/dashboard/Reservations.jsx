@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { CalendarDays, Clock, Users, CheckCircle } from 'lucide-react'
+import { apiRequest } from '../../lib/api'
 const Reservations = ({ reservations, setReservations, tables }) => {
+    console.log('RESERVATIONS COMPONENT RENDERED')
     const totalReservations = reservations.length
     const confirmedReservations = reservations.filter((item) => item.status === 'Confirmed').length
     const pendingReservations = reservations.filter((item) => item.status === 'Pending').length
@@ -12,12 +14,14 @@ const Reservations = ({ reservations, setReservations, tables }) => {
     const [category, setCategory] = useState('All')
     const [search, setSearch] = useState('')
     const [editId, setEditId] = useState(null)
+    const [phone, setPhone] = useState('')
     const resetForm = () => {
         setName('')
         setGuests('')
         setDate('')
         setTime('')
         setEditId(null)
+        setPhone('')
     }
     const findSuitableTable = (guestCount, newDate, newTime, currentId = null) => {
         const suitableTables = tables.filter((item) => {
@@ -47,95 +51,165 @@ const Reservations = ({ reservations, setReservations, tables }) => {
             return newStart < existingEnd && newEnd > existingStart
         })
     }
-    const addReservation = () => {
-        if (!name || !guests || !date || !time) {
+
+    const addReservation = async () => {
+        if (!name || !phone || !guests || !date || !time) {
             alert('Please fill all fields')
             return
         }
-        if (Number(guests) <= 0) {
-            alert('Number of guests must be greater than 0')
+
+        if (!/^\d{10}$/.test(phone)) {
+            alert('Enter a valid 10-digit phone number')
             return
         }
-        const selectedDateTime = new Date(`${date}T${time}`)
-        const currentDateTime = new Date()
-        if (selectedDateTime < currentDateTime) {
+
+        if (!Number.isInteger(Number(guests)) || Number(guests) <= 0) {
+            alert('Invalid guest count')
+            return
+        }
+
+        const start = new Date(`${date}T${time}`)
+
+        if (start < new Date()) {
             alert('Cannot book reservations in the past')
             return
         }
-        const suitableTable = findSuitableTable(
-            Number(guests),
-            date,
-            time,
-            editId
-        )
-        if (!suitableTable) {
-            alert('No suitable table available at this time')
-            return
-        }
-        if (editId !== null) {
-            setReservations((prev) => {
-                return prev.map((item) => {
-                    if (item.id === editId) {
-                        return {
-                            ...item,
-                            name,
-                            guests: Number(guests),
-                            date,
-                            time,
-                            tableNumber: suitableTable.number
-                        }
-                    }
-                    return item
+
+        const end = new Date(start.getTime() + 2 * 60 * 60 * 1000)
+        const endTime = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`
+
+        try {
+            if (editId !== null) {
+                const current = reservations.find(
+                    (item) => item.id === editId
+                )
+
+                await apiRequest(`/customers/${current.customerId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ name, phone })
                 })
-            })
-        } else {
-            const newReservation = {
-                id: Date.now(),
-                name,
-                guests: Number(guests),
-                date,
-                time,
-                status: 'Pending',
-                tableNumber: suitableTable.number
+
+                await apiRequest(`/reservations/${editId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        customer_id: current.customerId,
+                        reservation_date: date,
+                        start_time: time,
+                        end_time: endTime,
+                        guest_count: Number(guests)
+                    })
+                })
+            } else {
+                const customerData = await apiRequest('/customers', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, phone })
+                })
+
+                const reservationData = await apiRequest('/reservations', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        customer_id: customerData.customer.id,
+                        reservation_date: date,
+                        start_time: time,
+                        end_time: endTime,
+                        guest_count: Number(guests)
+                    })
+                })
+
+                const saved = reservationData.reservation
+
+                setReservations((prev) => [
+                    ...prev,
+                    {
+                        id: saved.id,
+                        customerId: saved.customer_id,
+                        name,
+                        phone,
+                        guests: saved.guest_count,
+                        date,
+                        time,
+                        endTime,
+                        status: saved.status
+                    }
+                ])
             }
-            setReservations((prev) => [...prev, newReservation])
+
+            if (editId !== null) {
+                setReservations((prev) =>
+                    prev.map((item) =>
+                        item.id === editId
+                            ? {
+                                ...item,
+                                name,
+                                phone,
+                                guests: Number(guests),
+                                date,
+                                time,
+                                endTime
+                            }
+                            : item
+                    )
+                )
+            }
+
+            resetForm()
+        } catch (error) {
+            alert(error.message)
         }
-        resetForm()
     }
+
     const editReservation = (item) => {
         setEditId(item.id)
         setName(item.name)
+        setPhone(item.phone || '')
         setGuests(String(item.guests))
         setDate(item.date)
         setTime(item.time)
     }
-    const filteredReservations = reservations.filter((item) => {
-        const matchesCategory = category === 'All' || item.status === category
-        const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase())
+    const filteredReservations = reservations.filter((reservation) => {
+        const name = (reservation.name || '').toLowerCase()
+        const phone = (reservation.phone || '').toLowerCase()
 
-        return matchesCategory && matchesSearch
+        return name.includes(search.toLowerCase()) ||
+            phone.includes(search.toLowerCase())
     })
-    const updateStatus = (id, status) => {
-        setReservations((prev) => {
-            return prev.map((item) => {
-                if (item.id === id) {
-                    return { ...item, status: status }
-                }
-
-                return item
+    const updateStatus = async (id, status) => {
+        try {
+            await apiRequest(`/reservations/${id}/status`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status })
             })
-        })
-    }
-    const deleteReservation = (id) => {
-        const confirmDelete = window.confirm('Are you sure you want to delete this reservation?')
-        if (!confirmDelete) {
-            return
+
+            setReservations((prev) =>
+                prev.map((item) =>
+                    item.id === id ? { ...item, status } : item
+                )
+            )
+        } catch (error) {
+            alert(error.message)
         }
-        setReservations((prev) => {
-            return prev.filter((item) => item.id !== id)
-        })
-        if (editId === id) {
-            resetForm()
+    }
+    const deleteReservation = async (id) => {
+        const confirmDelete = window.confirm(
+            'Are you sure you want to delete this reservation?'
+        )
+
+        if (!confirmDelete) return
+
+        try {
+            await apiRequest(`/reservations/${id}`, {
+                method: 'DELETE'
+            })
+
+            setReservations((prev) =>
+                prev.filter((item) => item.id !== id)
+            )
+
+            if (editId === id) {
+                resetForm()
+            }
+        } catch (error) {
+            alert(error.message)
         }
     }
     return (
@@ -150,6 +224,13 @@ const Reservations = ({ reservations, setReservations, tables }) => {
                         placeholder="Customer name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
+                        className="rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-orange-500"
+                    />
+                    <input
+                        type="tel"
+                        placeholder="Customer phone"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
                         className="rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-orange-500"
                     />
                     <input

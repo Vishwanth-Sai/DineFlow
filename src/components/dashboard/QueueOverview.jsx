@@ -1,40 +1,81 @@
 import { useState, useEffect } from 'react'
+import { apiRequest } from '../../lib/api'
 const QueueOverview = ({ customers, setCustomers }) => {
     const [name, setName] = useState('')
     const [guests, setGuests] = useState('')
+    const [phone, setPhone] = useState('')
     const [filter, setFilter] = useState('All')
-    const addCustomer = () => {
-        if (name.trim() === '' || guests === '' || Number(guests) <= 0) {
-            return;
+    const addCustomer = async () => {
+        if (name.trim() === '' || phone.trim() === '' || Number(guests) <= 0) {
+            return
         }
-        const newCustomer = {
-            id: Date.now(),
-            name: name,
-            guests: Number(guests),
-            joinedAt: Date.now(),
-            status: 'Waiting',
-            seatedAt: null
-        }
-        setCustomers((prev) => [...prev, newCustomer])
-        setName('')
-        setGuests('')
-        return;
-    }
-    const removeCustomer = (id) => {
-        setCustomers((prev) => {
-            return prev.filter((item) => item.id !== id)
-        })
-    }
-    const updateStatus = (id, status) => {
-        setCustomers((prev) => {
-            return prev.map((item) => {
-                if (item.id === id) {
-                    return { ...item, status: status, seatedAt: status === 'Seated' ? Date.now() : item.seatedAt }
-                }
-                return item
+        try {
+            const data = await apiRequest('/queue', {
+                method: 'POST',
+                body: JSON.stringify({
+                    name: name,
+                    phone: phone,
+                    party_size: Number(guests)
+                })
             })
-        })
+            const newCustomer = {
+                id: data.queueEntry.id,
+                name: data.customer.name,
+                guests: data.queueEntry.party_size,
+                joinedAt: new Date(data.queueEntry.joined_at).getTime(),
+                status: data.queueEntry.status,
+                seatedAt: null
+            }
+            setCustomers((prev) => [...prev, newCustomer])
+            setName('')
+            setPhone('')
+            setGuests('')
+        } catch (error) {
+            alert(error.message)
+        }
     }
+
+    const removeCustomer = async (id) => {
+        try {
+            await apiRequest(`/queue/${id}`, {
+                method: 'DELETE'
+            })
+
+            setCustomers((prev) =>
+                prev.filter((item) => item.id !== id)
+            )
+        } catch (error) {
+            alert(error.message)
+        }
+    }
+
+    const updateStatus = async (id, status) => {
+        try {
+            const endpoint = status === 'Completed'
+                ? `/queue/${id}/complete`
+                : `/queue/${id}`
+
+            const data = await apiRequest(endpoint, {
+                method: 'PUT'
+            })
+
+            setCustomers((prev) =>
+                prev.map((item) => {
+                    if (item.id === id) {
+                        return {
+                            ...item,
+                            status: data.queueEntry.status,
+                            seatedAt: item.seatedAt || Date.now()
+                        }
+                    }
+                    return item
+                })
+            )
+        } catch (error) {
+            alert(error.message)
+        }
+    }
+
     const filteredCustomers = customers.filter((item) => {
         if (filter === 'All') {
             return true;
@@ -60,6 +101,13 @@ const QueueOverview = ({ customers, setCustomers }) => {
                     placeholder="Customer name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    className="flex-1 rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-orange-500"
+                />
+                <input
+                    type="tel"
+                    placeholder="Phone number"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
                     className="flex-1 rounded-lg border border-slate-200 px-4 py-3 outline-none focus:border-orange-500"
                 />
                 <input

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Armchair, CheckCircle } from 'lucide-react'
+import { apiRequest } from '../../lib/api'
 const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
     const totalTables = tables.length
     const availableTables = tables.filter((item) => { return item.status === 'Available' }).length
@@ -9,66 +10,93 @@ const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
         return item.status === 'Waiting'
     })
     const [allocatedTable, setAllocatedTable] = useState(null)
-    const findTable = (customer) => {
-        setAllocatedTable(null)
-        const currentCustomer = customers.find((item) => {
-            return item.id === customer?.id
-        })
-        if (!currentCustomer || currentCustomer.status !== 'Waiting') {
-            return
-        }
-        const suitableTables = tables.filter((item) => {
-            return item.status === 'Available' && item.capacity >= Number(customer.guests)
-        })
-        suitableTables.sort((a, b) => {
-            if (a.capacity === b.capacity) {
-                return a.number - b.number
-            }
-            return a.capacity - b.capacity
-        })
-        if (suitableTables.length === 0) {
-            alert('No suitable table available!')
-            return
-        }
-        const selectedTable = suitableTables[0]
-        setAllocatedTable(selectedTable)
-        setTables((prev) => {
-            return prev.map((t) => {
-                if (t.id === selectedTable.id) {
-                    return { ...t, status: 'Occupied', customerId: customer.id }
-                }
-                return t
-            })
-        })
-        setCustomers((prev) => {
-            return prev.map((c) => {
-                if (c.id === customer.id) {
-                    return { ...c, status: 'Seated', seatedAt: Date.now(), tableNumber: selectedTable.number }
-                }
-                return c
-            })
-        })
-        setSelectedCustomer(null)
-    }
-    const releaseTable = (table) => {
-        setTables((prev) => {
-            return prev.map((t) => {
-                if (t.id === table.id) {
-                    return { ...t, status: 'Available', customerId: null, }
-                }
-                return t
-            })
-        })
 
-        setCustomers((prev) => {
-            return prev.map((c) => {
-                if (c.id === table.customerId) {
-                    return { ...c, status: 'Completed', tableNumber: null }
-                }
-                return c
+    const findTable = async (customer) => {
+        if (!customer) return
+
+        try {
+            const data = await apiRequest(`/queue/${customer.id}`, {
+                method: 'PUT'
             })
-        })
+
+            const seatedEntry = data.queueEntry
+            const allocatedTable = data.table
+
+            setTables((prev) =>
+                prev.map((table) =>
+                    table.id === allocatedTable.id
+                        ? { ...table, status: 'Occupied' }
+                        : table
+                )
+            )
+
+            setCustomers((prev) =>
+                prev.map((item) =>
+                    item.id === customer.id
+                        ? {
+                            ...item,
+                            status: seatedEntry.status,
+                            tableId: seatedEntry.table_id,
+                            tableNumber: allocatedTable.table_number,
+                            seatedAt: new Date(seatedEntry.seated_at).getTime()
+                        }
+                        : item
+                )
+            )
+
+            setAllocatedTable({
+                ...allocatedTable,
+                number: allocatedTable.table_number
+            })
+
+            setSelectedCustomer(null)
+
+        } catch (error) {
+            alert(error.message)
+        }
     }
+
+    c
+    const releaseTable = async (table) => {
+        const customer = customers.find(
+            (item) => item.tableId === table.id
+        )
+
+        if (!customer) {
+            alert('Could not find the customer occupying this table.')
+            return
+        }
+
+        try {
+            await apiRequest(`/queue/${customer.id}/complete`, {
+                method: 'PUT'
+            })
+
+            setTables((prev) =>
+                prev.map((item) =>
+                    item.id === table.id
+                        ? { ...item, status: 'Available' }
+                        : item
+                )
+            )
+
+            setCustomers((prev) =>
+                prev.map((item) =>
+                    item.id === customer.id
+                        ? {
+                            ...item,
+                            status: 'Completed',
+                            tableId: null,
+                            tableNumber: null
+                        }
+                        : item
+                )
+            )
+        } catch (error) {
+            alert(error.message)
+        }
+    }
+
     return (
         <div className="mt-8">
             <div className="mb-6">
@@ -106,7 +134,7 @@ const TableManagement = ({ tables, setTables, customers, setCustomers }) => {
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
                     {tables.map((item) => {
                         const assignedCustomer = customers.find((c) => {
-                            return c.id === item.customerId
+                            return c.tableId === item.id
                         })
                         return (
                             <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

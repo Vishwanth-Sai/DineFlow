@@ -2,23 +2,85 @@ import ActivityChart from '../components/dashboard/ActivityChart'
 import QueueOverview from '../components/dashboard/QueueOverview'
 import TableManagement from '../components/dashboard/TableManagement'
 import Reservations from '../components/dashboard/Reservations'
-import { useState, useRef } from 'react'
-const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef }) => {
-    const [customers, setCustomers] = useState([
-        { id: 1, name: 'Rahul', guests: 2, joinedAt: Date.now() - 12 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
-        { id: 2, name: 'Priya', guests: 4, joinedAt: Date.now() - 18 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
-        { id: 3, name: 'Arjun', guests: 3, joinedAt: Date.now() - 25 * 60000, status: 'Waiting', seatedAt: null, tableNumber: null },
-    ])
-    const [tables, setTables] = useState([
-        { id: 1, number: 1, capacity: 2, status: 'Available', customerId: null },
-        { id: 2, number: 2, capacity: 4, status: 'Occupied', customerId: null },
-        { id: 3, number: 3, capacity: 6, status: 'Available', customerId: null },
-        { id: 4, number: 4, capacity: 8, status: 'Available', customerId: null },
-    ])
-    const [reservations, setReservations] = useState([
-        { id: 1, name: 'Rahul', guests: 4, date: '2026-12-15', time: '19:00', status: 'Confirmed', tableNumber: 2},
-        { id: 2, name: 'Priya', guests: 2, date: '2026-12-15', time: '20:00', status: 'Pending', tableNumber: 1}
-    ])
+import Customers from '../components/dashboard/Customers'
+import { useState, useRef, useEffect } from 'react'
+import { apiRequest } from '../lib/api'
+const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef, customersRef }) => {
+    const [customers, setCustomers] = useState([])
+    useEffect(() => {
+        async function loadQueue() {
+            try {
+                const data = await apiRequest('/queue?limit=100')
+                const newCustomers = data.queue.map((entry) => ({
+                    ...entry,
+                    name: entry.customer_name,
+                    guests: entry.party_size,
+                    joinedAt: new Date(entry.joined_at).getTime(),
+                    seatedAt: entry.seated_at
+                        ? new Date(entry.seated_at).getTime()
+                        : null,
+                    tableId: entry.table_id,
+                    tableNumber: entry.table_number
+                }))
+                setCustomers(newCustomers)
+            } catch (error) {
+                console.error(error.message)
+            }
+        }
+        loadQueue()
+    }, [])
+    const [tables, setTables] = useState([])
+    useEffect(() => {
+        async function loadTables() {
+            try {
+                const data = await apiRequest('/tables')
+                const newTables = data.tables.map((table) => {
+                    return {
+                        ...table,
+                        number: table.table_number
+                    }
+                })
+                setTables(newTables)
+            } catch (error) {
+                console.error(error.message)
+            }
+        }
+        loadTables()
+    }, [])
+    const [reservations, setReservations] = useState([])
+
+    useEffect(() => {
+        console.log('Reservations useEffect started')
+
+        async function loadReservations() {
+            try {
+                console.log('Calling reservations API...')
+
+                const data = await apiRequest('/reservations')
+
+                console.log('Full API response:', data)
+
+                const newReservations = data.reservations.map((item) => ({
+                    id: item.id,
+                    customerId: item.customer_id,
+                    name: item.customer_name,
+                    phone: item.customer_phone,
+                    guests: item.guest_count,
+                    date: item.reservation_date.split('T')[0],
+                    time: item.start_time.slice(0, 5),
+                    endTime: item.end_time.slice(0, 5),
+                    status: item.status
+                }))
+                console.log('Mapped reservations:', newReservations)
+
+                setReservations(newReservations)
+            } catch (error) {
+                console.error('API ERROR:', error)
+            }
+        }
+
+        loadReservations()
+    }, [])
     const totalCustomers = customers.length
     const waitingCustomers = customers.filter((item) => {
         return item.status === 'Waiting'
@@ -36,8 +98,12 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef }) => {
         { stat: 'Occupied Tables', Quantity: occupiedTables },
         { stat: 'Reservations', Quantity: reservations.length },
     ]
+    console.log('Reservations count:', reservations.length)
+    console.log(reservations)
     return (
+
         <div className="p-5 md:p-8">
+
             <div ref={dashboardRef} >
                 <div className="mb-8">
                     <h1 className="text-2xl font-bold text-slate-800">
@@ -86,6 +152,9 @@ const Dashboard = ({ dashboardRef, queueRef, tableRef, reservationsRef }) => {
                     setReservations={setReservations}
                     tables={tables}
                 />
+            </div>
+            <div ref={customersRef}>
+                <Customers />
             </div>
         </div>
     )

@@ -23,7 +23,7 @@ const menuItems = [
   { name: 'Analytics', icon: ChartNoAxesCombined },
 ]
 
-export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef, tableRef, reservationsRef}) {
+export default function Sidebar({ active, setActive, open, setOpen, dashboardRef, queueRef, tableRef, reservationsRef, customersRef}) {
   return (
     <>
       {open && (
@@ -68,32 +68,37 @@ export default function Sidebar({ active, setActive, open, setOpen, dashboardRef
                   onClick={() => {
                     setActive(item.name)
                     setOpen(false)
-                    if(item.name === 'Dashboard'){
+                    if (item.name === 'Dashboard') {
                       dashboardRef.current.scrollIntoView({
                         behavior: 'smooth'
                       })
                     }
-                    if(item.name === 'Queue Management'){
+                    if (item.name === 'Queue Management') {
                       queueRef.current.scrollIntoView({
                         behavior: 'smooth'
                       })
                     }
-                    if(item.name === 'Table Management'){
+                    if (item.name === 'Table Management') {
                       tableRef.current.scrollIntoView({
                         behavior: 'smooth'
                       })
                     }
-                    if(item.name === 'Reservations'){
+                    if (item.name === 'Reservations') {
                       reservationsRef.current.scrollIntoView({
+                        behavior: 'smooth'
+                      })
+                    }
+                    if (item.name === 'Customers') {
+                      customersRef.current.scrollIntoView({
                         behavior: 'smooth'
                       })
                     }
                   }}
                   className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${selected
-                      ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
-                      : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                    ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
+                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
                     }`}
-                  >
+                >
                   <Icon size={19} />
                   {item.name}
                 </button>
